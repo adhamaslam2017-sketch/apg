@@ -1,16 +1,17 @@
 import express from 'express';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const app = express();
 const PORT = 3000;
+
+// Health check route
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
 
 // Increase payload size for base64 image uploads
 app.use(express.json({ limit: '25mb' }));
@@ -60,6 +61,8 @@ app.post('/api/analyze-image', async (req, res) => {
     const ai = getGeminiClient();
     const model = 'gemini-3.6-flash';
 
+    const isImageUrl = isUrl || typeof image === 'string' && (image.startsWith('http://') || image.startsWith('https://'));
+
     let promptText = `
     You are an expert Social Media Image Forensics and Reverse Image Search Specialist.
     Analyze this uploaded image carefully. Perform visual feature extraction and search social media platforms (Instagram, Twitter/X, TikTok, Reddit, Facebook, Pinterest, LinkedIn, Web) to locate identical, cropped, watermarked, or similar occurrences of this photo.
@@ -106,7 +109,7 @@ app.post('/api/analyze-image', async (req, res) => {
 
     let parts: any[] = [{ text: promptText }];
 
-    if (isUrl) {
+    if (isImageUrl) {
       parts.push({ text: `Target Image URL: ${image}` });
     } else {
       const parsed = parseBase64Image(image);
@@ -329,7 +332,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(__dirname, 'dist');
+    const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
