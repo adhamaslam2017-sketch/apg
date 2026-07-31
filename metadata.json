@@ -1,0 +1,8 @@
+{
+  "name": "Remix Social Image Finder",
+  "description": "Upload a photo to find and organize identical or similar images across social media platforms effortlessly.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
