@@ -123,26 +123,32 @@ app.post('/api/analyze-image', async (req, res) => {
       }
     }
 
-    // Use Gemini with Search Grounding
-    const response = await ai.models.generateContent({
-      model,
-      contents: { parts },
-      config: {
-        tools: [{ googleSearch: {} }],
-        temperature: 0.2,
-      },
-    });
+    let response: any = null;
+    let groundingSources: Array<{ title: string; url: string }> = [];
 
-    let textOutput = response.text || '';
-    
-    // Extract grounding search links if available
-    const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    const groundingSources = groundingChunks
-      .filter((c: any) => c.web?.uri)
-      .map((c: any) => ({
-        title: c.web.title || 'Web Source',
-        url: c.web.uri,
-      }));
+    try {
+      // First try standard multimodal generateContent
+      response = await ai.models.generateContent({
+        model,
+        contents: parts,
+        config: {
+          temperature: 0.2,
+        },
+      });
+
+      // Extract grounding search links if available
+      const groundingChunks = response?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+      groundingSources = groundingChunks
+        .filter((c: any) => c.web?.uri)
+        .map((c: any) => ({
+          title: c.web.title || 'Web Source',
+          url: c.web.uri,
+        }));
+    } catch (geminiErr) {
+      console.warn('Gemini API call warning or error:', geminiErr);
+    }
+
+    let textOutput = response?.text || '';
 
     // Parse JSON output from model response
     let cleanJson = textOutput.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
@@ -294,13 +300,18 @@ app.post('/api/compare-images', async (req, res) => {
       parts.push({ inlineData: { mimeType: parsedTarg.mimeType, data: parsedTarg.data } });
     }
 
-    const response = await ai.models.generateContent({
-      model,
-      contents: { parts },
-      config: { temperature: 0.1 }
-    });
+    let response: any = null;
+    try {
+      response = await ai.models.generateContent({
+        model,
+        contents: parts,
+        config: { temperature: 0.1 }
+      });
+    } catch (err) {
+      console.warn('Compare images Gemini call failed:', err);
+    }
 
-    const cleanJson = (response.text || '').replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    const cleanJson = (response?.text || '').replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
     let compResult = null;
     try {
       compResult = JSON.parse(cleanJson);
